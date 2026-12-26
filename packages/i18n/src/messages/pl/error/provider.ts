@@ -264,6 +264,8 @@ export const messages = {
   "error.provider.cliActivateFailed": "Nie udało się aktywować zarządzanego CLI.",
   "error.provider.noMainlandChinaSignIn": "{provider} nie ma logowania dla Chin kontynentalnych.",
   "error.provider.cliNewVersionNotStarted": "Nowa wersja się nie uruchomiła.",
+  "error.provider.cliVersionNotStarted":
+    "Wersja {version} nie uruchamia się na tym komputerze. OpenBot zostawia wersję, która działa.",
   "error.provider.cliBusyReconnect": "{provider} CLI pracuje nad turą. Zaczekaj, aż skończy, a potem połącz ponownie.",
   "error.provider.signOutBusyAgents":
     "Ci agenci nadal używają {provider}: {agents}. Zatrzymaj ich pracę lub poczekaj, aż się skończy, a potem odłącz. Agent nie może odłączyć dostawcy, którego używa.",
@@ -908,7 +910,6 @@ export const messages = {
   "error.provider.museUnexpectedProvider": "Muse Code zwrócił nieoczekiwanego dostawcę modelu.",
   "error.provider.museNoActiveTurn": "Muse Code nie ma aktywnej tury, którą można pokierować.",
   "error.provider.museInvalidProtocol": "Muse Code zwrócił nieprawidłową odpowiedź protokołu.",
-  "error.provider.museNotStarted": "Muse Code się nie uruchomił.",
   "error.provider.museNativeWindows": "Muse Code wymaga natywnego pliku wykonywalnego w systemie Windows.",
   "error.provider.museStartTimeout": "Upłynął limit czasu inicjalizacji Muse Code.",
   "error.provider.museStartStopped": "Muse Code zatrzymał się podczas inicjalizacji.",

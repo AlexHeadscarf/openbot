@@ -27,7 +27,7 @@ import { generateTextWithoutTools, startToolless, stopToolless } from "../src/ba
 import type { AgentClient } from "../src/backend/agent-client";
 import { CodexAppServerClient } from "../src/backend/app-server-client";
 import { ClaudeAgentClient } from "../src/backend/claude-client";
-import { cliPathEnvironment, resolveClaudeCli, resolveCodexCli } from "../src/backend/cli";
+import { type ClaudeCliInfo, cliPathEnvironment, resolveClaudeCli, resolveCodexCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { type AppServerNotification, getArray, getRecord, getString, isRecord } from "../src/backend/protocol";
 import { NO_PROVIDER_CREDENTIALS, requireProviderDriver } from "../src/backend/provider-drivers";
@@ -2335,14 +2335,8 @@ const providers: Provider[] =
 const modelArgument = optionValue("model");
 const parallelCalls = Math.max(1, Number(optionValue("parallel") ?? 1) || 1);
 const reportName = modelArgument ? `report-${modelArgument.replace(/[^\w.-]/g, "-")}.json` : "report.json";
-const runCount = Math.max(
-  1,
-  Number(process.argv.find((argument) => argument.startsWith("--runs="))?.split("=")[1] ?? 1) || 1,
-);
-const caseNames = process.argv
-  .find((argument) => argument.startsWith("--cases="))
-  ?.split("=")[1]
-  ?.split(",");
+const runCount = Math.max(1, Number(optionValue("runs") ?? 1) || 1);
+const caseNames = optionValue("cases")?.split(",");
 const selectedCases = caseNames ? CASES.filter((testCase) => caseNames.includes(testCase.name)) : CASES;
 
 interface Run {
@@ -2440,7 +2434,7 @@ async function measure(
   };
 }
 
-function claudeCall(cli: Awaited<ReturnType<typeof resolveClaudeCliInfo>>, model: AgentModelOption) {
+function claudeCall(cli: ClaudeCliInfo, model: AgentModelOption) {
   return async (prompt: string) => {
     const seen = { input: 0, output: 0 };
     const createQuery = observedQuery(
@@ -2455,7 +2449,7 @@ function claudeCall(cli: Awaited<ReturnType<typeof resolveClaudeCliInfo>>, model
       },
       (options) => options,
     );
-    const client = new ClaudeAgentClient(cli, createQuery, undefined, TIMEOUT_MS);
+    const client = new ClaudeAgentClient(cli, createQuery, TIMEOUT_MS);
     const answer = await runCauseEffect(generateTextWithoutTools(client, model, prompt));
     return { answer, inputTokens: seen.input, outputTokens: seen.output };
   };
@@ -2480,8 +2474,6 @@ function tokenUsageCall(createClient: () => AgentClient, model: AgentModelOption
   };
 }
 
-const resolveClaudeCliInfo = () => runCauseEffect(resolveClaudeCli());
-
 async function codexClients(): Promise<() => AgentClient> {
   const cli = await runCauseEffect(resolveCodexCli());
   return () => new CodexAppServerClient(cli.executable, TIMEOUT_MS, cliPathEnvironment(cli));
@@ -2504,10 +2496,8 @@ for (const provider of providers) {
     let model: AgentModelOption;
     let call: (prompt: string) => Promise<{ answer: string; inputTokens: number; outputTokens: number }>;
     if (provider === "claude") {
-      const cli = await resolveClaudeCliInfo();
-      model = withBackgroundEffort(
-        await listedModel(new ClaudeAgentClient(cli, undefined, undefined, TIMEOUT_MS), provider),
-      );
+      const cli = await runCauseEffect(resolveClaudeCli());
+      model = withBackgroundEffort(await listedModel(new ClaudeAgentClient(cli, undefined, TIMEOUT_MS), provider));
       call = claudeCall(cli, model);
     } else {
       const createClient = provider === "codex" ? await codexClients() : await antigravityClients();

@@ -11,7 +11,6 @@ import {
   type AcpFlavor,
   CURSOR_ACP_FLAVOR,
   customAgentFlavor,
-  DEFAULT_ACP_FLAVOR,
   DEVIN_ACP_FLAVOR,
   GROK_ACP_FLAVOR,
   HERMES_ACP_FLAVOR,
@@ -24,7 +23,15 @@ import { type AgentClient, ProviderSessionBusyError } from "../src/backend/agent
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { acceptsConnections } from "../src/backend/network-address";
 import { type AppServerNotification, getString, isRecord } from "../src/backend/protocol";
-import { installFakeAgent, readJsonl, runTurn, startThread, stopClients, type TurnResult } from "./provider-fakes/host";
+import {
+  installFakeAgent,
+  readJsonl,
+  runTurn,
+  startThread,
+  stopClients,
+  type TurnResult,
+  waitForEntry,
+} from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/acp-turn-stall-e2e");
 const STALL_MS = 1_500;
@@ -206,39 +213,27 @@ async function closedEndpointUrl(): Promise<string> {
   return url;
 }
 
-async function openStrict(name: string, env: Readonly<Record<string, string>>): Promise<AgentClient> {
-  const executable = join(root, name, "bin", "strict-agent");
-  await installFakeAgent(executable, "strict-session", { FAKE_LOG: join(root, `${name}.jsonl`), ...env });
-  const client = new AcpAgentClient({ executable, version: "", source: "system" }, 20_000, {
-    provider: "acp",
-    flavor: customAgentFlavor("strict-agent"),
-    label: "Strict Agent",
-    allowNoModels: true,
-    argv: [],
-    env: {},
-    signInMessage: "Sign in to the fake agent.",
-    turnStallMs: STALL_MS,
-  });
-  clients.push(client);
-  client.start();
-  return client;
-}
-
 interface StallError {
   status: string | null;
   causeCode: string | null;
   silentWithoutWork: boolean;
 }
 
-async function openCustom(command: string): Promise<AgentClient> {
-  const executable = join(root, `custom-${command}`, "bin", command);
-  await installFakeAgent(executable, "stall", { FAKE_LOG: join(root, `custom-${command}.jsonl`) });
+async function openCustom(
+  folder: string,
+  command: string,
+  fake: string,
+  env: Readonly<Record<string, string>> = {},
+  argv: string[] = [],
+): Promise<AgentClient> {
+  const executable = join(root, folder, "bin", command);
+  await installFakeAgent(executable, fake, { FAKE_LOG: join(root, `${folder}.jsonl`), ...env });
   const client = new AcpAgentClient({ executable, version: "", source: "system" }, 20_000, {
     provider: "acp",
     flavor: customAgentFlavor(executable),
     label: command,
     allowNoModels: true,
-    argv: ["acp"],
+    argv,
     env: {},
     signInMessage: "Sign in to the fake agent.",
     turnStallMs: STALL_MS,
@@ -292,14 +287,6 @@ async function timed<T>(run: () => Promise<T>): Promise<{ value: T; elapsedMs: n
   const started = Date.now();
   const value = await run();
   return { value, elapsedMs: Date.now() - started };
-}
-
-async function waitForEntry(log: string, match: (entry: LogEntry) => boolean, timeoutMs = 10_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (!(await readJsonl<LogEntry>(log)).some(match)) {
-    if (Date.now() > deadline) throw new Error("The fake agent did not log the expected request.");
-    await new Promise((settle) => setTimeout(settle, 25));
-  }
 }
 
 try {
@@ -1171,7 +1158,7 @@ try {
   assert.equal(report.slowResume.resumes, 1, "The session is resumed once.");
 
   const noLoadLog = join(root, "no-load.jsonl");
-  const noLoad = await open("cline", DEFAULT_ACP_FLAVOR, noLoadLog, { FAKE_NO_LOAD: "1" });
+  const noLoad = await open("cline", {}, noLoadLog, { FAKE_NO_LOAD: "1" });
   const noLoadThread = await startThread(noLoad, { cwd: workspace });
   const noLoadTurn = runTurn(noLoad, noLoadThread, { text: "hang", timeoutMs: 30_000 });
   await waitForEntry(noLoadLog, (entry) => entry.event === "prompt" && entry.text === "hang");
@@ -1191,7 +1178,7 @@ try {
   assert.equal(report.noLoad.sessionsOpened, 0, "The agent keeps its session.");
   assert.equal(report.noLoad.loads, 0, "OpenBot does not try to open the session again.");
 
-  const silentNew = await open("cline", DEFAULT_ACP_FLAVOR, join(root, "silent-new.jsonl"), { FAKE_SILENT_NEW: "1" });
+  const silentNew = await open("cline", {}, join(root, "silent-new.jsonl"), { FAKE_SILENT_NEW: "1" });
   const silentStart = await timed(() =>
     startThread(silentNew, { cwd: workspace }).then(
       () => "",
@@ -1206,7 +1193,7 @@ try {
   );
   assert.ok(silentStart.elapsedMs >= STALL_MS, "The session start waits for the stall limit first.");
 
-  const customHermes = await openCustom("hermes");
+  const customHermes = await openCustom("custom-hermes", "hermes", "stall", {}, ["acp"]);
   const hermesSilent = await stallError(customHermes, await startThread(customHermes, { cwd: workspace }), "hang");
   const hermesRetrying = await stallError(
     customHermes,
@@ -1218,7 +1205,7 @@ try {
     await startThread(customHermes, { cwd: workspace }),
     "answer-then-hang",
   );
-  const other = await openCustom("other-agent");
+  const other = await openCustom("custom-other-agent", "other-agent", "stall", {}, ["acp"]);
   const otherAgentSilent = await stallError(other, await startThread(other, { cwd: workspace }), "hang");
   report.silentWithoutWork = { hermesSilent, hermesRetrying, hermesAnswered, otherAgentSilent };
   assert.deepEqual(
@@ -1240,7 +1227,7 @@ try {
   for (const refusal of ["active", "reason", "busy", "internal-busy"]) {
     const heldLog = join(root, `${refusal}-held-session.jsonl`);
     const release = join(root, `${refusal}-release`);
-    const held = await openStrict(`${refusal}-held-session`, {
+    const held = await openCustom(`${refusal}-held-session`, "strict-agent", "strict-session", {
       FAKE_RELEASE: release,
       ...(refusal === "active" ? {} : { FAKE_REFUSAL: refusal }),
     });
@@ -1278,7 +1265,10 @@ try {
   }
 
   const closedLog = join(root, "closed-held-session.jsonl");
-  const closed = await openStrict("closed-held-session", { FAKE_CLOSE: "1", FAKE_RESUME: "1" });
+  const closed = await openCustom("closed-held-session", "strict-agent", "strict-session", {
+    FAKE_CLOSE: "1",
+    FAKE_RESUME: "1",
+  });
   const closedThread = await startThread(closed, { cwd: workspace });
   const closedStall = await runTurn(closed, closedThread, { text: "hang", timeoutMs: STALL_MS * 10 });
   const closedNext = await runTurn(closed, closedThread, { timeoutMs: 10_000 });

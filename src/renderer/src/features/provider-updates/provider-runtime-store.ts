@@ -30,7 +30,6 @@ import {
   showProviderUpdateToast,
 } from "./provider-update-toast";
 
-const PROVIDERS = MANAGED_RUNTIME_PROVIDERS;
 const DOWNLOADABLE_PROVIDERS = [...MANAGED_RUNTIME_PROVIDERS, ...INSTALLER_PROVIDERS];
 
 function downloadRuns(status: ProviderRuntimeStatus | undefined): boolean {
@@ -66,6 +65,7 @@ const DOWNLOAD_FAILURE_CODES: Readonly<Record<string, string>> = {
   "error.provider.cliUpdateFailed": "cli_update_failed",
   "error.provider.cliActivateFailed": "cli_activate_failed",
   "error.provider.cliNewVersionNotStarted": "cli_activate_failed",
+  "error.provider.cliVersionNotStarted": "cli_activate_failed",
   "error.provider.cliSelectFailed": "cli_select_failed",
   "error.provider.cliSigningIn": "cli_signing_in",
   "error.provider.off": "provider_off",
@@ -311,7 +311,9 @@ export function createProviderRuntimeStore(
     if (downloadUpdate(provider)?.runtime.version === null) installing.add(provider);
     else installing.delete(provider);
     const update = downloadUpdate(provider);
-    const isUpdate = update !== null && (update.availableVersion !== null || update.install === true);
+    const isUpdate =
+      update !== null &&
+      (update.availableVersion !== null || update.install === true || update.runtime.phase === "download-error");
     if (update && isUpdate) {
       updating.add(provider);
       failed.delete(provider);
@@ -376,7 +378,7 @@ export function createProviderRuntimeStore(
   }
 
   createEffect(
-    () => (isLocalServer() ? PROVIDERS.map((provider) => providerUpdate(provider)) : null),
+    () => (isLocalServer() ? MANAGED_RUNTIME_PROVIDERS.map((provider) => providerUpdate(provider)) : null),
     (next) => {
       if (!next) return;
       for (const update of next) {
@@ -443,7 +445,9 @@ export function createProviderRuntimeStore(
     providerRuntimeStatuses: () => providerRuntimeSnapshot().providers,
     toolRuntimeStatuses: () => providerRuntimeSnapshot().toolRuntimes,
     providerAvailableVersions: () =>
-      Object.fromEntries(PROVIDERS.map((provider) => [provider, providerUpdate(provider).availableVersion])),
+      Object.fromEntries(
+        MANAGED_RUNTIME_PROVIDERS.map((provider) => [provider, providerUpdate(provider).availableVersion]),
+      ),
     providerRuntimeDownloadsAvailable: () => Boolean(api()),
     applyProviderRuntimeSnapshot,
     refreshProviderRuntimes: () => refreshProviderRuntimes(api()),

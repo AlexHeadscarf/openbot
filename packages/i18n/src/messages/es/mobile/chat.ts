@@ -7,6 +7,8 @@ export const messages = {
     "Para dictar un mensaje, permite que OpenBot use el micrófono y el reconocimiento de voz en Ajustes.",
   "mobile.chat.dictation.stopped": "Dictado detenido",
   "mobile.chat.dictation.tryAgain": "Vuelve a intentarlo.",
+  "mobile.chat.dictation.microphoneUnavailable":
+    "No se pudo iniciar el micrófono. Es posible que lo esté usando una llamada u otra app. Finalízala y vuelve a intentarlo.",
   "mobile.chat.dictation.unavailable": "El dictado no está disponible",
   "mobile.chat.dictation.languageUnsupported": "El reconocimiento de voz no admite tu idioma.",
   "mobile.chat.dictation.serviceUnavailable":
@@ -564,7 +566,6 @@ export const messages = {
   "mobile.chat.exchange.openChat": "Abrir chat con {name}",
   "mobile.chat.upload.cancelling": "Cancelando…",
   "mobile.chat.upload.cancel": "Cancelar subida · {completed} de {total}",
-  "mobile.chat.upload.cancelled": "Se canceló la subida del archivo adjunto.",
   "mobile.chat.upload.uploaded": "Subido",
   "mobile.chat.upload.uploadingLabel": "Subiendo",
   "mobile.chat.outbox.sendsWhenOnline": "Se enviará cuando el servidor esté en línea",
@@ -648,6 +649,7 @@ export const messages = {
   "mobile.chat.thinking.seconds": "{seconds} s",
   "mobile.chat.thinking.minutes": "{minutes} min {seconds} s",
   "mobile.chat.thinking.statusLive": "En vivo · {steps} · {duration}",
+  "mobile.chat.thinking.statusLiveNoSteps": "En vivo · {duration}",
   "mobile.chat.thinking.openHint": "Muestra cada pensamiento de este turno",
   "mobile.chat.thinking.empty": "No hay pensamientos de este turno.",
   "mobile.chat.thinking.notStarted": "La respuesta no ha comenzado.",

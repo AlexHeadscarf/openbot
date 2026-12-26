@@ -201,7 +201,7 @@ export interface ShownReport {
 
 export const TASK_HOLD_REASON = {
   "task-limit": "waits for a free thread",
-  "agent-restarting": "waits for the agent to restart",
+  "agent-restarting": "waits for the agent to restart, which happens by itself when the running tasks end",
   "usage-limit": "waits for the usage limit to end",
   "server-busy": "waits for a free place on the computer",
   "agent-busy": "waits for other work of this agent",
@@ -942,8 +942,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
       ? "manual Test run"
       : run?.source
         ? `${run.source} run`
-        : // A workflow step that a person or an event started must not read as scheduled (#12452).
-          run === null && sources.workflowRunSource
+        : run === null && sources.workflowRunSource
           ? WORKFLOW_RUN_KINDS[sources.workflowRunSource]
           : "scheduled run";
     const ownRun = run !== null && !testRun && run.agentId === delivery.recipientAgentId;

@@ -443,7 +443,7 @@ Reuse the settings compositions in `src/features/settings/components/settings-co
 Groups use HeroUI `ListGroup` without shadows, regular-weight primary text, smaller muted
 supporting text, and inset hairline separators. Section captions use normal casing. Avoid heavy
 labels, uppercase section titles, decorative cards and tinted gray backgrounds. Account portraits
-can use `ProfileAvatar neutral`; agent colors still convey their own identities.
+can use `ProfileAvatar`; agent colors still convey their own identities.
 
 Action rows use the same flat grouped surface as navigation rows. Sign-out and photo-removal
 rows do not have chevrons; destructive actions use `text-danger-text` instead of a filled red block.
@@ -586,6 +586,9 @@ window backdrop in the Ambient look: a quiet layer, not a wallpaper.
 - `ChatBackdropLayer` draws the choice, then the base color of the scene over it by the Calm–Vivid
   strength: most where the messages are in a chat. The base color replaces the chat background
   color, as on the desktop, and Settings disables that color while a backdrop shows.
+- Threads and side questions show the backdrop and the chat background color of the main chat. Each
+  screen with chat messages takes its color from `useChatScreenBackground` and draws
+  `ChatBackdropLayer`.
 - With a backdrop, Home shows the backdrop behind the big header and the pinned agents, and the
   list is a card with a 28 pt rounded top and no shadow (`home-backdrop-card.tsx`). The backdrop is a
   fixed layer under the clear list (`HomeBackdropBand`, down to the top of the card at rest), so the

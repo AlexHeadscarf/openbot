@@ -566,7 +566,7 @@ name, and no task. It starts no task and no member answers it; the members read 
 history. The released channel codecs already accept that author kind, so a joined client and a phone
 decode the note. The step id gives the operation id, so a step that a restart resumes posts no second
 note. A missing or an archived channel fails the step. Only this computer offers the target, and over
-the Team API only an owner or admin can add or change one (`adminNodes` in `route-workflows.ts`).
+the Team API only an owner or admin can add or change one (`workflowChangeNeedsAdmin` in `workflow-access.ts`).
 
 A member can also change its channel when a person asks: `channel_add_member`,
 `channel_remove_member`, `channel_set_instructions`, and `channel_list_routines`,
@@ -841,7 +841,7 @@ refused erases nothing, and no thread can be made while the channel is deleted.
   characters a token). Attachments and images are not in this estimate. When the last usage and that
   text are over 80% of the window, the session compacts first.
 - A channel with no lead summarizes with the model of the member that gets the packet.
-- A change to `supersededAt` only does not reset the summary or the contexts. A text edit resets them
+- A change to `superseded` only does not reset the summary or the contexts. A text edit resets them
   (#3761).
 - When a change or a deletion resets the summary, `ChannelStore.#summaryBefore` takes the newest stored
   summary that ends before the changed message, so one edit does not summarize the whole channel again
@@ -1409,10 +1409,14 @@ is one linked number (`workspace_id` is the number in digits).
   as sent after a slow ack. Before each post, Baileys asks WhatsApp for the devices of the recipient and
   of this number. When no answer comes in 60 seconds, or the answer has no device of the recipient,
   nothing goes out and the send fails with `WhatsAppNoDeviceList` (`no_device_list`). It never goes to
-  only some of the devices. The agent's tool says that nothing was sent, a routine result waits and is
-  tried again, and an answer is tried up to 5 times, with its files after it, before the agent's chat says
-  that the person did not get it. Posts wait up to 5 minutes
-  for the socket, keep at least a second between posts to one chat, and get their message id before
+  only some of the devices. When the answer lists the number of the recipient with an empty device list
+  and no LID, the number has no WhatsApp account, for example because the contact was saved without its
+  country code. The send then fails with `no_account`, as the account check before the post does: it is
+  refused, not tried again, and the agent tells the user to correct the number. For `no_device_list`,
+  the agent's tool says that nothing was sent, a routine result waits and is tried again, and an answer
+  is tried up to 5 times, with its files after it, before the agent's chat says that the person did not
+  get it. Posts wait up to 5 minutes for the socket, keep at least a second between posts to one chat,
+  and get their message id before
   the send, so an echo in the owner's own chat is never read as a request.
 - **Link.** `WhatsAppConnect` pairs a new device in a new store (QR code, or a pairing code for a
   phone number); the page reads the link state about every second. When the device opens, the store

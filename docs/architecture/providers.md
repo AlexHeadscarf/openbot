@@ -844,7 +844,9 @@ Codex retains the 80% threshold based on its last reported token usage and conte
 Cumulative account usage is not context occupancy. A missing report is not zero usage. No fixed
 200,000-token context window or per-turn model summary is added. Codex 0.174.0 and later also
 prepares its summary in the background (`features.async_compaction`), which only the OpenAI and Azure
-providers support.
+providers support. OpenBot turns this on only when the user's Codex config does not switch it on or off,
+and it keeps the user's `model_async_compact_threshold_percent`. When Codex cannot read its config, OpenBot
+sends the feature as `true`, which replaces the user's value, so an invalid percentage does not stop the chat.
 
 ### Saved context size
 
@@ -942,6 +944,15 @@ version, the automatic update installs the version that the check offers, also w
 removes the blocked copy. Each update check also removes a blocked copy that is not active. A copy that
 another OpenBot process stamped in the retention time stays. A CLI that the user installed or configured stays. A list
 that cannot be read blocks nothing.
+
+A release can also be broken on one kind of computer only, as GitHub Copilot 1.0.128 is on Intel Macs (#41614).
+When the program of a downloaded version crashes in the install check (`crashedAtStart` in
+`provider-runtime-manager.ts`), OpenBot saves that version in `.not-started-versions-<target>.json` in the
+runtime folder and does not offer or install it again, also after a restart. An update keeps the working
+copy, and a first install continues with the pinned version. A later version is offered as usual. Retry,
+right after a failed update, removes the record and tries that version again. A timeout, a refused start, a
+download or disk error, and a processor or kernel that the program does not support are not saved, and the
+pinned version is never skipped. A record that cannot be read is ignored.
 
 The `Provider CLI canary` workflow (`.github/workflows/provider-cli-canary.yml`) finds a broken
 release before many users install it. Every six hours it reads the newest release of each provider
@@ -1593,10 +1604,10 @@ through the proxy of the app environment, with the dispatcher and the rules of t
 (`proxyDispatcher` in `src/backend/provider-api-key-checks.ts`). With no proxy for the request, it is the
 plain `fetch` as before.
 
-`PREFERRED_MODEL_ORDER` (in the same file) reorders that catalog, because a provider with no
+`opencodeModelRank` (`src/backend/agent/provider-models.ts`) reorders that catalog, because a provider with no
 `defaultProviderModel` runs the first model of its list and OpenCode reports the third-party
 services the user signed in to before its own — so the fallback used to pick a model behind a token
-OpenBot can neither see nor refresh. `opencodeModelRank` sorts free models first, with
+OpenBot can neither see nor refresh. It sorts free models first, with
 `OPENCODE_RECOMMENDED_FREE_MODELS` (`packages/contracts/src/agent-providers.ts`, chosen by
 `bun run bench:opencode-free-models`) ahead of the rest in their order, then OpenCode's own paid models, then everything behind a separate sign-in. Inside one
 tier the newest version comes first. The sort is stable, so the CLI's order stays between models of
@@ -1816,7 +1827,7 @@ behind it (#28866). Instead:
   the poll again, so the chat shows the turn of a later job. Before 2.6.7, OpenCode does not follow
   the earlier jobs after a resume, so the poll stays until the watch ends.
 - In the 30 seconds after a turn that does not complete, OpenBot hides new entries and refuses the
-  approvals of their tool calls (`stoppedToolCalls`). The window ends when the next prompt completes.
+  approvals of their tool calls (`stoppedEntries`). The window ends when the next prompt completes.
 
 An earlier version, or a job that the version does not send, still uses the poll and the load.
 
@@ -1973,7 +1984,8 @@ program file, and refuses a path that contains `!`: `failed to format agentapi s
 (checked with 1.5.31, 1.6.1 and 1.6.4). The CLI is in the user folder, so on Windows a user name with `!` stopped
 each command (#38880). `!` in the workspace or in `~/.gemini` does no harm. For such a path,
 `prepareAntigravityLaunchPath` (`src/backend/antigravity-launch-path.ts`) makes a hard link to the program file in
-`%ProgramData%\OpenBot-gemini-<pid>-<random>`, and the ACP clients start that link. The folder is made empty
+`%ProgramData%\OpenBot-gemini-<pid>-<random>`, and the ACP clients start that link. The folder
+(`src/backend/windows-link-folder.ts`) is made empty
 in the user's home folder and then moved, because a move on one volume keeps the permissions of the home folder:
 a folder made in `%ProgramData%` lets other users of the computer add files. It is a hard link and not a junction,
 because a program that starts through a junction can see the target path (it does under Wine). When the link cannot be
@@ -2073,7 +2085,12 @@ verification keeps its sign-in. Both texts stay after the start limit (`keepsSta
 
 With the network text, the start fails with `ProviderUnreachableError`, and OpenBot starts Gemini again after
 5, 10 and 20 s, as it does for ChatGPT. The text then says that OpenBot tries again. These failures do not count
-toward the limit of 3 failed starts. After the last retry, the next message or a refresh starts Gemini (#35704).
+toward the limit of 3 failed starts (#35704). After these quick retries, OpenBot starts Gemini or ChatGPT again
+every 5 minutes until its service answers (`UNREACHABLE_RETRY_MS`, #39631). These background retries show no
+error message and do not count as restart activity or as active work, so they do not delay an update of the
+server. A start that times out during such a failure also gets the next retry.
+`restartPending` does not include the wait for one, so OpenBot settles the answers that the lost process left
+open. A message or a refresh starts the provider at once.
 A start retry waits while a sign-in of that provider is open, so it does not end the sign-in.
 `scripts/antigravity-start-e2e.ts` checks this, and that a refused account gets no retry.
 
@@ -2526,7 +2543,8 @@ keychain sign-in, so one of them in OpenBot's environment selects the account. T
 sign-out command: Sign out starts its ACP server and calls the ACP `logout` method
 (`acpLogout`). It cannot sign out a token from the environment. A signed-out process answers
 `session/new` with `-32000`. Not confirmed: a Linux server with no keychain service, and the form
-of Copilot's error for a lost session, which `DEFAULT_ACP_FLAVOR` reads with the `-32002` rule.
+of Copilot's error for a lost session, which OpenBot reads with the `-32002` rule of a flavor that
+sets no `sessionNotFound`.
 
 `copilotStatePaths` lets a confined process write `~/.copilot` (or `$COPILOT_HOME`), with its
 settings, instructions, hooks, skills, agents, plugins, MCP configuration and `pkg` read-only,
@@ -2912,7 +2930,7 @@ Hermes hides all MCP tools behind its own `tool_search`, `tool_describe` and `to
 0.23.1, the default `tools.tool_search.enabled: auto` is the same as `on`, and a session cannot turn it
 off. Behind OpenBot's own search, the model had to find OpenBot's `tool_call` with the Hermes search,
 and the Hermes `tool_call` refused `openbot.channel_result` (#9312). So the Hermes flavors, also that of
-a custom `hermes` agent, set `catalogAsMcpTools`: `AcpClient` gives the bridge `withCatalogTools`,
+a custom `hermes` agent, set `catalogAsMcpTools`: `AcpAgentClient` gives the bridge `withCatalogTools`,
 which adds each catalog tool to its namespace and removes OpenBot's `tool_search` and `tool_describe`.
 OpenBot's `tool_call` stays for the instructions that name it. Hermes names a tool
 `mcp__editor_openbot_<tag>__<tool>`, and the developer instructions give that form. A tool's guidance
@@ -3008,6 +3026,8 @@ skips their executable version checks. Turning a provider on checks it again.
 
 `AgentService` uses the model-assignment lock when it turns a provider off. It refuses
 the change while an agent uses the provider. New model assignments use the same lock.
+One lock covers the checks and the save of each on/off change. The start of a provider that is turned on
+runs after that lock is free, so a slow start does not hold the switches of the other providers.
 The switch is local IPC only; released Team API adapters stay unchanged. Remote
 clients receive the host's filtered model list.
 
@@ -3071,6 +3091,12 @@ OpenBot shows them on the ChatGPT tab (#9956). With each good model list, `readC
 in place of the pool and version line, so the user sees why the list is not OpenAI's. The
 `openbot_environment` provider above is not a source: the user set it on this page, and Codex keeps
 OpenAI's list with it. A joined server gives the source on `provider-model-source-v1`.
+
+Codex saves the model provider with each thread and refuses another provider on `thread/resume`. Before a
+turn, `codexThreadUsesCurrentProvider` compares the provider in `thread/read` with `model_provider` in
+`config/read`. When they differ, OpenBot starts a new Codex session with the history handoff, so the chat
+does not send its messages to the earlier address (#41517). When Codex does not give one of the two, the
+session stays.
 
 When Codex lists a model with an empty effort list, the model has no effort setting. OpenBot then sends no
 effort, because Codex reports the default `none` also when the catalog gives no default. Codex keeps the last
@@ -3222,6 +3248,13 @@ the try only when no other member is ready. A try that works ends the hold throu
 the agent goes on down the backup order. A spent balance, a refused sign-in, a model that the
 provider does not offer, a missing license and a usage reading of a full window get no try.
 
+The gate reads the usage when such a hold starts and every 15 minutes after a full reading, also when
+the provider stated a reset time (#41624). The newest reading decides (`UsageLimitGate.#fullWindows`):
+a full window stops the tries until its reset, and room permits them again. A failed, missing or kept
+reading changes nothing, so a provider with no usage reading keeps the try after 5 minutes. A full
+reading counts for one hour at most. Thus a provider that gives no newer reading, such as Gemini after
+its idle stop, gets one try each hour and not no try until the stated reset.
+
 A turn that wrote text or ran a tool continues on the backup after a usage limit, a
 `CONTINUE_CAUSES` error (`turn-lifecycle.ts`) or OpenCode's `output-limit` error (`continuesAfterWork`,
 #22756). After another provider error, it fails with its error, as with no backup.
@@ -3248,6 +3281,21 @@ limit, the card shows `chat.usageLimit.workspaceOnly`, also with no other model 
 comes as a turn error uses `AgentService.#blockedBackups`: the error is
 `error.agent.backupModelsWorkspaceOnly` when a Workspace only skip is part of it, or
 `error.agent.backupModelsAtLimit` otherwise.
+
+Another provider error with no ready automatic backup keeps the provider's text and adds the reason in a
+second paragraph (`withBackupNote` in `turn-lifecycle.ts`, keys `error.agent.backupNote*`): each backup is
+at its limit or failed a short time ago, does not work with Workspace only, was still starting, did not
+start several times in a row, needs a sign-in, or is not available (#41510). The chat row, a thread, a
+routine run and a channel task show it. The chat alert shows it too, but the client cuts an alert at 300
+characters. The work fails at once, as before. `#blockedBackups` uses the model of the run, so a thread or
+a routine with its own model gets its own reason. The provider's text is never cut, because its end can be the
+advice and a cut text has no translation: when the reason does not fit in `USER_ERROR_MESSAGE_LIMIT`, the
+text gets the short `error.agent.backupNoteShort`.
+
+There is no reason when no other backup is saved, the agent asks before it switches, or a backup is ready.
+These texts also stay as they are: an `authentication` error, an external chat, a text that a client
+replaces (longer than `USER_ERROR_MESSAGE_LIMIT`, or technical output), and the texts in `OWN_ADVICE_KEYS`,
+which clients compare to show an action or other advice.
 
 ### Usage read pacing
 
@@ -3493,6 +3541,11 @@ that already had the login of the own sign-in can renew it. The own sign-in keep
 terminal uses it too, and its agents continue to work. While a connected added account has the same
 email and workspace, the row of the own sign-in shows `status.provider.codexAccountShared`
 (`#sharedLoginText`). OpenBot sees a `codex login` in a terminal when it reads the own account again.
+The usage popover, the usage card in a chat and the plan limits of the phone name the own sign-in on the
+row of the added account, and `read_usage` gives that account `sharesQuotaWith`. They find the row from
+the released status text (`sharedLoginAccountId` in `packages/team-client/src/plan-limits.ts`), because the
+protocol 10 capability list of the web client is full. A host before v0.96.2 does not send the text, so
+its clients show no note. The two accounts stay separate in the count and in the account pool.
 `scripts/provider-account-sign-in-again-e2e.ts` covers both.
 
 ### Disconnect the own sign-in

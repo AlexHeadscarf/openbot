@@ -262,6 +262,8 @@ export const messages = {
   "error.provider.cliActivateFailed": "OpenBot не удалось активировать управляемый CLI.",
   "error.provider.noMainlandChinaSignIn": "У {provider} нет входа для материкового Китая.",
   "error.provider.cliNewVersionNotStarted": "Новая версия не запустилась.",
+  "error.provider.cliVersionNotStarted":
+    "Версия {version} не запускается на этом компьютере. OpenBot оставляет рабочую версию.",
   "error.provider.cliBusyReconnect":
     "{provider} CLI выполняет ход. Дождитесь его завершения, затем подключитесь снова.",
   "error.provider.signOutBusyAgents":
@@ -908,7 +910,6 @@ export const messages = {
   "error.provider.museUnexpectedProvider": "Muse Code вернул неожиданного провайдера модели.",
   "error.provider.museNoActiveTurn": "У Muse Code нет активного хода, который можно направить.",
   "error.provider.museInvalidProtocol": "Muse Code вернул некорректный ответ протокола.",
-  "error.provider.museNotStarted": "Muse Code не запустился.",
   "error.provider.museNativeWindows": "В Windows для Muse Code нужен нативный исполняемый файл.",
   "error.provider.museStartTimeout": "Истекло время инициализации Muse Code.",
   "error.provider.museStartStopped": "Muse Code остановился во время инициализации.",

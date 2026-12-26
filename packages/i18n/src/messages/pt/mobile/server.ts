@@ -336,7 +336,8 @@ export const messages = {
     one: "Aguardando um tópico livre. {count} tópico está em execução.",
     other: "Aguardando um tópico livre. {count} tópicos estão em execução.",
   },
-  "mobile.server.threads.hold.agentRestarting": "Aguardando o agente reiniciar.",
+  "mobile.server.threads.hold.agentRestarting":
+    "Aguardando. O agente reinicia sozinho quando as tarefas em execução terminarem.",
   "mobile.server.threads.hold.usageLimit": "Aguardando a redefinição do limite de uso do provedor.",
   "mobile.server.threads.hold.serverBusy": "Em espera. O host executa tantos turnos quanto a memória permite.",
   "mobile.server.threads.hold.agentBusy": "Aguardando outro trabalho deste agente terminar.",
@@ -1719,6 +1720,7 @@ export const messages = {
   "mobile.server.planLimits.empty": "Nenhum provedor informou seus limites ainda.",
   "mobile.server.planLimits.notReported": "Sem dados de uso",
   "mobile.server.planLimits.readFailed": "Não foi possível ler o uso",
+  "mobile.server.planLimits.sameAccount": "Mesma conta que {name}",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Limite",
   "mobile.server.planLimits.window.weekly": "Semanal",

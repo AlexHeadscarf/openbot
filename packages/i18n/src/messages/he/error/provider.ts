@@ -249,6 +249,7 @@ export const messages = {
   "error.provider.cliActivateFailed": "OpenBot לא הצליח להפעיל את ה-CLI המנוהל.",
   "error.provider.noMainlandChinaSignIn": "ל-{provider} אין התחברות עבור סין היבשתית.",
   "error.provider.cliNewVersionNotStarted": "הגרסה החדשה לא התחילה.",
+  "error.provider.cliVersionNotStarted": "גרסה {version} לא מתחילה במחשב הזה. OpenBot ממשיך להשתמש בגרסה שעובדת.",
   "error.provider.cliBusyReconnect": "ה-CLI של {provider} עובד על פעולה. יש להמתין לסיומה ואז להתחבר מחדש.",
   "error.provider.signOutBusyAgents":
     "הסוכנים האלה עדיין משתמשים ב-{provider}: {agents}. יש לעצור את העבודה שלהם או להמתין לסיומה ואז להתנתק. סוכן לא יכול לנתק את הספק שהוא משתמש בו.",
@@ -863,7 +864,6 @@ export const messages = {
   "error.provider.museUnexpectedProvider": "Muse Code החזיר ספק מודלים לא צפוי.",
   "error.provider.museNoActiveTurn": "ל-Muse Code אין פעולה פעילה להכוונה.",
   "error.provider.museInvalidProtocol": "Muse Code החזיר תשובת פרוטוקול לא תקינה.",
-  "error.provider.museNotStarted": "Muse Code לא התחיל.",
   "error.provider.museNativeWindows": "Muse Code דורש קובץ הרצה מקורי ב-Windows.",
   "error.provider.museStartTimeout": "זמן האתחול של Muse Code אזל.",
   "error.provider.museStartStopped": "Muse Code נעצר במהלך האתחול.",

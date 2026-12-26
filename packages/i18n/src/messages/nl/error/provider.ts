@@ -268,6 +268,8 @@ export const messages = {
   "error.provider.cliActivateFailed": "OpenBot kon de beheerde CLI niet activeren.",
   "error.provider.noMainlandChinaSignIn": "{provider} heeft geen aanmelding voor het Chinese vasteland.",
   "error.provider.cliNewVersionNotStarted": "De nieuwe versie is niet gestart.",
+  "error.provider.cliVersionNotStarted":
+    "Versie {version} start niet op deze computer. OpenBot houdt de versie die werkt.",
   "error.provider.cliBusyReconnect":
     "De {provider} CLI werkt aan een beurt. Wacht tot die klaar is en verbind dan opnieuw.",
   "error.provider.signOutBusyAgents":
@@ -912,7 +914,6 @@ export const messages = {
   "error.provider.museUnexpectedProvider": "Muse Code gaf een onverwachte modelaanbieder terug.",
   "error.provider.museNoActiveTurn": "Muse Code heeft geen actieve beurt om bij te sturen.",
   "error.provider.museInvalidProtocol": "Muse Code gaf een ongeldig protocolantwoord terug.",
-  "error.provider.museNotStarted": "Muse Code is niet gestart.",
   "error.provider.museNativeWindows": "Muse Code vereist een native uitvoerbaar bestand op Windows.",
   "error.provider.museStartTimeout": "Het initialiseren van Muse Code duurde te lang.",
   "error.provider.museStartStopped": "Muse Code is gestopt tijdens het initialiseren.",

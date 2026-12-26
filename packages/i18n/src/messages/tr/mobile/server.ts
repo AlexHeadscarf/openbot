@@ -339,7 +339,8 @@ export const messages = {
     one: "Boş bir dizi bekleniyor. Şu anda {count} dizi çalışıyor.",
     other: "Boş bir dizi bekleniyor. Şu anda {count} dizi çalışıyor.",
   },
-  "mobile.server.threads.hold.agentRestarting": "Ajanın yeniden başlaması bekleniyor.",
+  "mobile.server.threads.hold.agentRestarting":
+    "Bekliyor. Ajan, çalışan görevler bitince kendiliğinden yeniden başlatılır.",
   "mobile.server.threads.hold.usageLimit": "Sağlayıcının kullanım sınırının sıfırlanması bekleniyor.",
   "mobile.server.threads.hold.serverBusy": "Bekleniyor. Ana makine, belleğinin izin verdiği kadar tur çalıştırır.",
   "mobile.server.threads.hold.agentBusy": "Bu ajanın diğer işlerinin bitmesi bekleniyor.",
@@ -1689,6 +1690,7 @@ export const messages = {
   "mobile.server.planLimits.empty": "Henüz hiçbir sağlayıcı limitlerini bildirmedi.",
   "mobile.server.planLimits.notReported": "Kullanım verisi yok",
   "mobile.server.planLimits.readFailed": "Kullanım okunamadı",
+  "mobile.server.planLimits.sameAccount": "{name} ile aynı hesap",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Limit",
   "mobile.server.planLimits.window.weekly": "Haftalık",

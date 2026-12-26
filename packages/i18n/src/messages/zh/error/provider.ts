@@ -227,6 +227,7 @@ export const messages = {
   "error.provider.cliActivateFailed": "OpenBot 无法启用托管 CLI。",
   "error.provider.noMainlandChinaSignIn": "{provider} 没有中国大陆的登录方式。",
   "error.provider.cliNewVersionNotStarted": "新版本未能启动。",
+  "error.provider.cliVersionNotStarted": "版本 {version} 无法在这台电脑上启动。OpenBot 会继续使用可正常运行的版本。",
   "error.provider.cliBusyReconnect": "{provider} CLI 正在处理一轮。请等它完成，然后重新连接。",
   "error.provider.signOutBusyAgents":
     "以下智能体仍在使用 {provider}：{agents}。请停止它们的工作或等待其完成，然后断开连接。智能体无法断开它正在使用的服务商。",
@@ -805,7 +806,6 @@ export const messages = {
   "error.provider.museUnexpectedProvider": "Muse Code 返回了意外的模型服务商。",
   "error.provider.museNoActiveTurn": "Muse Code 没有可引导的当前轮次。",
   "error.provider.museInvalidProtocol": "Muse Code 的协议响应无效。",
-  "error.provider.museNotStarted": "Muse Code 没有启动。",
   "error.provider.museNativeWindows": "Muse Code 在 Windows 上需要原生可执行文件。",
   "error.provider.museStartTimeout": "Muse Code 初始化等待超时。",
   "error.provider.museStartStopped": "Muse Code 在初始化期间停止了。",

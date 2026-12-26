@@ -436,6 +436,13 @@ in the message box when the thread is open beside the chat. A new thread that co
 gets its choice. An instance transfer keeps the choice, without the account. When the new server does not
 offer the model, the import gives a warning and the thread follows its agent.
 
+The menu shows the choice, also while a backup model runs. When a thread with a choice starts on a backup,
+`ThreadModels.move` finds the change and the thread gets the same `model-switch:*` line that the main chat gets
+when the agent moves (#41458). The thread gets one line when it leaves its model and one when it goes back, not
+one for each turn. The last line that is newer than the choice is the saved state, so a restart does not lose or
+repeat a line, and a new choice starts again without a return line. Holds do not survive a restart, so the return
+line then says that the model is tried again, not that the limit ended. Routine threads get no such line.
+
 ## Routine end times
 
 A temporary routine, such as a follow-up that waits for a reply or an event, has an end time (#34476).
@@ -730,6 +737,24 @@ and its done or snooze state. A Google Calendar read uses the Google app allowan
 Clear closes the old items or all items, as done or dismissed. The host keeps them for one day, and the
 client offers Undo for one hour. Clear does not stop reviews that wait.
 
+The list has 80 places for open items and meetings, and a client reads 80 items. Released clients refuse
+a longer list. When all 80 places hold open items, a new item moves the oldest quiet open item to History
+as dismissed, where the user can reopen it (`makeRoom` in `src/backend/follow-ups/review.ts`). A quiet
+item has no date, or its date passed more than a day ago. It is not a meeting, a GitHub item, pinned,
+snoozed or edited, it has no active reply check, and in the last day it was not reopened and gave no
+alert. Items that Today cannot show move first. Up to 10 more of these move at the same time, so History
+has places for them. If no item can move, the host does not save the new item, `proactivity_items` says
+that the list is full, and the agent gets no permission to promise a check-in (#41356). The page shows
+its own notice when it counts 80 open items and meetings. Reopen makes room in the same way, and the host
+refuses it when no item can move. Undo of Clear restores the items that fit and keeps the others in
+History.
+
+The host keeps up to 160 closed items for 30 days, and the oldest one leaves first. History shows as many
+as fit in the 80 items that a client reads: the items closed in the last day, then the items that the
+host moved, then the others. A moved item that does not fit shows after the user closes other items. The
+saved record holds at most 80 items in `items`, so an older version can read it, and the others in
+`olderItems`.
+
 The `proactivity_items` tool (`src/backend/agent/proactivity-tools.ts`) lists, closes, dismisses and
 snoozes items from a chat. The primary agent gets the items of all agents of that person. Another
 agent gets its own items. The host refuses the tool in a shared chat and when Proactivity is off.
@@ -980,7 +1005,10 @@ thread. The same applies to the thread of a routine that the import could not cr
 
 The host archives the routine thread when the last run ends if no member has opened it.
 This also applies when the run fails, stops or returns no update. The host waits for active
-turns, background work, queued messages and open requests to end. This includes requests to other agents.
+turns, background work, queued messages and open requests to end. This includes requests to other agents
+and to channels (`ChannelRequestReturns.awaitsResult`). A channel request that is queued, running or
+waiting keeps the thread open until its result is in the queue of the thread. The request stores the
+turn that sent it (`senderTurnId`), so the answer finds its routine run.
 A delayed answer follows the report setting and destination of its original run. This also applies
 when the agent makes a second request after it receives a reply.
 On restart, the host checks for unfinished work before it archives an unopened thread. If the
@@ -1146,6 +1174,12 @@ OpenBot. That includes a session that ended with a compaction, because the datab
 compaction turn. A message that a person types, in a routine thread or in another chat, does not
 replace the session: it fails with the reason, so the chat does not split from the one in the other
 program.
+
+A run of a channel routine, with its handoffs to other members, also starts a new session in this
+case (#41418). A reply that a person types to a task of the run does not
+(`ChannelService.runsRoutineWithoutPerson`). A member has one session for each channel, so a message
+that a person types in the channel fails until a routine run replaced the session. The new session
+gets the complete channel packet, not a delta.
 
 When a provider session is missing or must change, the new session gets recent messages
 and results from the routine thread. This also covers threads from before session reuse.
@@ -1493,7 +1527,7 @@ each agent call with `error.crm.off`, and the payment source sync does not run. 
 tools stay in the tool list, so the prompt does not change with the switch. The instance transfer
 does not move the switch.
 
-- `src/backend/crm/` owns the tables of migration 63 (`crm-schema.ts`). The same SQL makes the
+- `src/backend/crm/` owns the tables of migration 63. The same SQL makes the
   tables of a new database. The three built-in statuses (`lead`, `customer`, `former`) have no label,
   so the client shows the catalog name; they cannot be renamed or deleted. A customer `number` and a
   payment `number` (the invoice number) are not given again after a delete, because an agent can
@@ -1706,7 +1740,7 @@ protocol 9 only). Host route `routeAgentColors` (`src/main/team-api/route-agent-
   that did not change. A peer that declares the capability on the event socket gets the list at once.
 
 The main process of a joined desktop keeps the last list of each server
-(`RemoteServerEventRefresh`). It puts the colours into each `agents-changed` list and each agent
+(`RemoteEventRefresh`). It puts the colours into each `agents-changed` list and each agent
 result, so the renderer does not get `agent-colors-changed`. A save with a colour or `null` calls the
 set route first. With a colour, the released `PATCH` then leaves out `avatarHue`, because a hue on
 that route removes the colour. With `null`, the hue stays on the `PATCH`. A server without the
@@ -1735,7 +1769,7 @@ desktop and the web client use the optional `chat-colors-v1` capability
   agents that it cannot see, and only when its list changed.
 
 The main process of a joined desktop keeps the last list of each server
-(`RemoteServerEventRefresh`). It puts the agent colours into each agent list and agent result, and
+(`RemoteEventRefresh`). It puts the agent colours into each agent list and agent result, and
 the member colours into each presence snapshot and members list. The renderer does not get
 `chat-colors-changed`. A save with `chatColor` calls the set route before the released `PATCH`. A
 server without the capability refuses a change of only the chat colour with
@@ -1813,7 +1847,9 @@ desktop apps still read and set the agent's own limit on `agent-task-limit-v1`, 
 The frozen `agent-tasks-v1` wire carries 1 to 4, so the host sends a higher limit there as 4. A provider whose
 descriptor has `concurrentTurns: false` (custom ACP agents) gets 1, and its chat and tasks run one
 turn at a time. Other task messages wait with a `hold` reason: `task-limit`, `agent-restarting`,
-`usage-limit`, `server-busy`, `agent-busy` or `one-turn`. The server-wide `TurnSlots` limit is
+`usage-limit`, `server-busy`, `agent-busy` or `one-turn`. `agent-restarting` means that a restart of the
+provider, or of the agent's own process after an MCP server change, waits for the running tasks. A thread that waits because the agent's own process serves another
+account or has older settings gets `agent-busy`, because it waits for the agent's own work (#41521). The server-wide `TurnSlots` limit is
 separate: `MemoryHold.turnLimit` gives the `turnLimit` that an owner or admin chose (1 to
 `HOST_TURN_LIMIT_MAX`, 128, also above the automatic value, or `"unlimited"` for no limit), else the
 memory value of a server (2, 8 or 16), else no limit on a desktop computer. Low memory still holds a new turn. Server Settings > General
@@ -1822,6 +1858,7 @@ queues again, so a higher limit starts waiting turns at once.
 
 The chat header shows a tab for the main thread and one for each open side thread, a "+" button and a
 menu of all threads with an "Archived" group (`packages/ui/src/features/conversation/threads/`). The
+button of this menu shows the working or waiting mark of a thread that the header does not show. The
 user starts a side thread with "+" (a draft tab that becomes a thread with its first message) or moves
 a queued message to one ("Run in new thread"). Which tabs are open, their order and the open tab are
 kept per device in `localStorage` (`openbot:thread-tabs:v1`, server id → agent id); closing a tab
@@ -1877,7 +1914,8 @@ to keep one place free for a new thread of the user, a branch or a routine (#208
 qualifies, the new task can take the last place, and at the limit `start_task` fails. When the user starts a
 new thread or a branch, or restores a thread, at the limit, OpenBot archives the oldest open thread that is finished, holds no
 teammate request, has no live side session and waits for no answer, approval or browser takeover of
-the user (`AgentTasks.#archiveOldestToFreeAPlace`, `AgentTasks.restore`, `waitsForUser` hook). Only when no thread qualifies
+the user (`AgentTasks.#archiveOldestToFreeAPlace`, `AgentTasks.restore`, `waitsForUser` hook). In each of these checks, a request
+from a deleted agent does not count (`AgentTasks.#owesTeammate`, #41741). Only when no thread qualifies
 does the start or restore fail. At start and then each hour, the host also archives each such thread with no activity for 14 days (the data retention policy can change this period, see [servers](servers.md))
 (`AgentTasks.archiveIdleThreads`, `IDLE_THREAD_ARCHIVE_MS`); a turn start, a turn end and a restore
 count as activity, reading does not. Routine threads are not part of either. When the user asks, the agent can
@@ -1931,7 +1969,7 @@ with `listTaskReads` (`agent:tasks:reads` over IPC, or the `reads` route for a j
 a dot on the tab and the menu row of an idle thread with unread agent messages. The number on the
 agent's sidebar row counts only the agent's chat. When only its open side threads have unread agent
 messages, the row shows the same badge with no number (`unread` with count 0 from
-`computeSidebarAgentStates`; the phone does the same with `useAgentListUnreadThreads`). Earlier the
+`computeSidebarAgentStates`; the phone does the same with `useAgentListUnreadThreadCount`). Earlier the
 number added the thread messages, so a routine that runs often raised a number that opening the chat
 did not clear (#5973). A closed folder counts only the agents' chats. The Dynamic Island keeps the
 chat-only count: it shows and opens a message of the agent's chat, and a side thread's messages are
@@ -2269,7 +2307,16 @@ does not count. An agent with no turn and no queue that waits for a teammate's r
 status `waiting`, and `waitingForAgents` names the teammates that the caller can reach
 (`MailboxStore.awaitedTeammates`). A chain counts: when Lead asks Middle and Middle asks Worker, Lead
 and Middle wait, also when OpenBot already sent Lead the text of Middle's turn as an automatic
-result. `turnStartedAt` and `lastActivityAt` come from the provider
+result. The finish check uses the same chain (`#handedOnKeys` in `mailbox-store.ts`): Lead does not continue
+while Worker works, or while Middle reads the answer of Worker and has not written to Lead. When the last
+request of the chain has its answer and that turn of Middle ends, OpenBot sends Middle's text to Lead as a
+result (`#relayHandedOnResults`), but not when Middle wrote to Lead in that turn. Nothing else joins that
+turn, so its text answers nobody else. The chain comes from stored messages and turns, never from the text
+of a reply. When Worker fails, Middle gets a blocked note and Lead gets the result of Middle's next turn.
+When that turn of Middle fails, Lead gets the blocked note (`answerFailedRequest`). A Stop or cancel by a
+person ends the wait with no note, so that no agent starts that work again. Lead always gets Middle's texts
+for earlier answers (`relayHeldAnswers`).
+`turnStartedAt` and `lastActivityAt` come from the provider
 notifications that `TurnLifecycle` sees; they are in memory only, so after a restart
 `lastActivityAt` falls back to the newest message for the agent. OpenBot does not record which
 files a turn changed. `openbot.interrupt_agent` (`src/backend/agent/agent-interrupt-tool.ts`)
@@ -2573,7 +2620,8 @@ running turn, "queue" starts it after the turn. The default is "steer" (`DEFAULT
 A user message does not steer into a turn that runs a request from another agent: it waits with the
 `steer-failed` mark and runs as its own turn, because the agent can answer only the other agent and
 end the turn (#20454). A manual Steer on the queued message still takes it into that turn. The desktop
-shows "Not steered" and the reason for its own agents. The Team API does not send the mark in the main
+shows "Not steered" and the reason for its own agents. A turn that reads an answer for a passed-on request counts as
+such a request: the queue lists that running delivery with `expectsReply: true` (`#listedDelivery`). The Team API does not send the mark in the main
 chat queue, so each client of a joined server finds the reason from the delivery that runs in the active turn
 (`queueWaitCause` in `packages/contracts/src/ipc-queue.ts`): the phone (#38284), and the desktop and the web client
 (#39176). The desktop and the web client show it only when they know that the agent steers. A member who is not

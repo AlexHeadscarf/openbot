@@ -273,6 +273,8 @@ export const messages = {
   "error.provider.cliActivateFailed": "OpenBot no pudo activar la CLI gestionada.",
   "error.provider.noMainlandChinaSignIn": "{provider} no tiene inicio de sesión para China continental.",
   "error.provider.cliNewVersionNotStarted": "La nueva versión no se inició.",
+  "error.provider.cliVersionNotStarted":
+    "La versión {version} no se inicia en este ordenador. OpenBot mantiene la versión que funciona.",
   "error.provider.cliBusyReconnect":
     "La CLI de {provider} está procesando un turno. Espera a que termine y vuelve a conectar.",
   "error.provider.signOutBusyAgents":
@@ -917,7 +919,6 @@ export const messages = {
   "error.provider.museUnexpectedProvider": "Muse Code devolvió un proveedor de modelo inesperado.",
   "error.provider.museNoActiveTurn": "Muse Code no tiene ningún turno activo que orientar.",
   "error.provider.museInvalidProtocol": "Muse Code devolvió una respuesta de protocolo no válida.",
-  "error.provider.museNotStarted": "Muse Code no se inició.",
   "error.provider.museNativeWindows": "Muse Code necesita un ejecutable nativo en Windows.",
   "error.provider.museStartTimeout": "Se agotó el tiempo de inicialización de Muse Code.",
   "error.provider.museStartStopped": "Muse Code se detuvo durante la inicialización.",

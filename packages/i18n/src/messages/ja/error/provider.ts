@@ -278,6 +278,8 @@ export const messages = {
   "error.provider.cliActivateFailed": "OpenBot は管理対象 CLI を有効にできませんでした。",
   "error.provider.noMainlandChinaSignIn": "{provider} には中国本土向けのログインがありません。",
   "error.provider.cliNewVersionNotStarted": "新しいバージョンが起動しませんでした。",
+  "error.provider.cliVersionNotStarted":
+    "バージョン {version} はこのコンピューターで起動しません。OpenBot は動作するバージョンを使い続けます。",
   "error.provider.cliBusyReconnect": "{provider} CLI はターンを処理中です。終わるまで待ってから再接続してください。",
   "error.provider.signOutBusyAgents":
     "次のエージェントがまだ {provider} を使っています: {agents}。作業を停止するか終わるまで待ってから切断してください。エージェントは自分が使っているプロバイダーを切断できません。",
@@ -933,7 +935,6 @@ export const messages = {
   "error.provider.museUnexpectedProvider": "Muse Code が予期しないモデルプロバイダーを返しました。",
   "error.provider.museNoActiveTurn": "Muse Code には方向を修正できる実行中のターンがありません。",
   "error.provider.museInvalidProtocol": "Muse Code が無効なプロトコル応答を返しました。",
-  "error.provider.museNotStarted": "Muse Code が起動しませんでした。",
   "error.provider.museNativeWindows": "Windows では Muse Code にネイティブの実行ファイルが必要です。",
   "error.provider.museStartTimeout": "Muse Code の初期化がタイムアウトしました。",
   "error.provider.museStartStopped": "Muse Code が初期化中に停止しました。",

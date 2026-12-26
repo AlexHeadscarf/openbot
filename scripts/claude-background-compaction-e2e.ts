@@ -1,4 +1,3 @@
-import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -6,20 +5,11 @@ import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentContextState, defaultProviderModel } from "@openbot/contracts/ipc";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect, Fiber } from "effect";
-import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
-import type { AgentClient, DiagnosticOrigin } from "../src/backend/agent-client";
-import type { ClaudeCliInfo } from "../src/backend/cli";
-import {
-  type AppServerNotification,
-  type AppServerRequest,
-  getString,
-  isRecord,
-  type RequestId,
-  type ResponseDecoder,
-} from "../src/backend/protocol";
-import { providerSync } from "../src/backend/provider-client-effects";
-import type { ReadProviderHistory } from "../src/backend/provider-history";
-import { completeLines } from "./complete-lines";
+import { getString, isRecord } from "../src/backend/protocol";
+import { readJsonLines } from "./complete-lines";
+import { ClaudeStandIn } from "./provider-fakes/agent-stand-in";
+import { claudeProgram } from "./provider-fakes/claude-program";
+import { idleAgentBrowser as browser, waitForProvider as waitFor } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-background-compaction-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-claude-background-compaction-"));
@@ -46,27 +36,15 @@ const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 
-const standIn = (logPath: string, releasePath: string) => `#!${process.execPath}
-const fs = require("node:fs");
-const { join } = require("node:path");
-const { randomUUID } = require("node:crypto");
-const args = process.argv.slice(2);
-if (args.includes("--version")) {
-  process.stdout.write("2.1.329 (Claude Code)\\n");
-  process.exit(0);
-}
-const option = (name) => {
-  const index = args.findIndex((arg) => arg === name || arg.startsWith(name + "="));
-  if (index < 0) return null;
-  return args[index] === name ? (args[index + 1] ?? null) : args[index].slice(name.length + 1);
-};
-const resumed = option("--resume");
+const standIn = (logPath: string, releasePath: string, finishPath: string) =>
+  claudeProgram({
+    version: "2.1.329",
+    body: `const resumed = option("--resume");
 const sessionId = resumed ?? option("--session-id") ?? randomUUID();
 const transcript = join(${JSON.stringify(projectsDir)}, sessionId + ".jsonl");
 const tokensFile = join(${JSON.stringify(projectsDir)}, sessionId + ".tokens");
 const log = (entry) =>
   fs.appendFileSync(${JSON.stringify(logPath)}, JSON.stringify({ pid: process.pid, session: sessionId, ...entry }) + "\\n");
-const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
 const lines = fs.existsSync(transcript)
   ? fs.readFileSync(transcript, "utf8").split("\\n").filter(Boolean).map((line) => JSON.parse(line))
   : [];
@@ -160,7 +138,15 @@ const turn = (message) => {
       cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 1000 } } };
   save({ type: "assistant", uuid, message: reply });
   write(frame({ type: "assistant", uuid, message: reply, user_message_uuid: message.uuid }));
-  result(message, "Answer " + tokens + ".");
+  if (!text.includes("HOLD")) {
+    result(message, "Answer " + tokens + ".");
+    return;
+  }
+  const timer = setInterval(() => {
+    if (!fs.existsSync(${JSON.stringify(finishPath)})) return;
+    clearInterval(timer);
+    result(message, "Answer " + tokens + ".");
+  }, 20);
 };
 let threshold = ${THRESHOLD};
 const controlResponse = (request) => {
@@ -172,33 +158,13 @@ const controlResponse = (request) => {
   return request.subtype === "get_context_usage"
     ? { totalTokens: contextTokens, rawMaxTokens: 1000000, autoCompactThreshold: threshold, isAutoCompactEnabled: true, categories: [] }
     : {};
-};
-let buffer = "";
-process.stdin.setEncoding("utf8");
-process.stdin.on("data", (chunk) => {
-  buffer += chunk;
-  let newline = buffer.indexOf("\\n");
-  while (newline >= 0) {
-    const line = buffer.slice(0, newline).trim();
-    buffer = buffer.slice(newline + 1);
-    newline = buffer.indexOf("\\n");
-    if (!line) continue;
-    const message = JSON.parse(line);
-    if (message.type === "control_request")
+};`,
+    onMessage: `if (message.type === "control_request") {
       write({ type: "control_response", response: { subtype: "success", request_id: message.request_id,
         response: controlResponse(message.request ?? {}) } });
-    else if (message.type === "user") turn(message);
-  }
-});
-process.stdin.on("end", () => process.exit(0));
-`;
-
-interface ClientEvents {
-  notification: [notification: AppServerNotification];
-  request: [request: AppServerRequest];
-  exit: [error: Error];
-  diagnostic: [message: string, origin?: DiagnosticOrigin];
-}
+      continue;
+    }`,
+  });
 
 interface Calls {
   prepared: boolean[];
@@ -207,82 +173,34 @@ interface Calls {
   compactWindow: number | null;
 }
 
-class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
-  readonly provider = "claude";
-  readonly contextCompaction = "native";
+class CompactingStandIn extends ClaudeStandIn {
   readonly compactsOnDemand = true;
   readonly turnContext = true;
-  readonly #real: InstanceType<typeof ClaudeAgentClient>;
   readonly #calls: Calls;
-  readonly readHistory: ReadProviderHistory;
 
-  constructor(cli: ClaudeCliInfo, calls: Calls) {
-    super();
+  constructor(real: InstanceType<typeof ClaudeAgentClient>, calls: Calls) {
+    super(real, CLAUDE_MODEL);
     this.#calls = calls;
-    this.#real = new ClaudeAgentClient(
-      cli,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      () => calls.compactWindow,
-    );
-    this.readHistory = this.#real.readHistory;
-    this.#real.on("notification", (notification) => this.emit("notification", notification));
-    this.#real.on("request", (request) => this.emit("request", request));
-    this.#real.on("diagnostic", (message) => this.emit("diagnostic", message));
-    this.#real.on("exit", (error) => this.emit("exit", error));
   }
-
-  get running(): boolean {
-    return this.#real.running;
-  }
-
-  start(): void {
-    this.#real.start();
-  }
-
-  stop() {
-    return this.#real.stop();
-  }
-
-  canReleaseProcess = () => this.#real.canReleaseProcess();
 
   holdsBackgroundWork(externalThreadId: string) {
-    return this.#real.holdsBackgroundWork(externalThreadId);
+    return this.real.holdsBackgroundWork(externalThreadId);
   }
 
   wakesAfterBackgroundWork(externalThreadId: string) {
-    return this.#real.wakesAfterBackgroundWork(externalThreadId);
+    return this.real.wakesAfterBackgroundWork(externalThreadId);
   }
 
-  releaseThread(externalThreadId: string, resumes?: boolean) {
-    return this.#real.releaseThread(externalThreadId, resumes);
-  }
-
-  releaseIdleThreads() {
-    return this.#real.releaseIdleThreads();
+  override releaseThread(externalThreadId: string, resumes?: boolean) {
+    return this.real.releaseThread(externalThreadId, resumes);
   }
 
   promptCacheTtlMs(externalThreadId: string) {
-    return this.#real.promptCacheTtlMs(externalThreadId);
+    return this.real.promptCacheTtlMs(externalThreadId);
   }
 
   prepareCompaction(externalThreadId: string, limitTokens: number) {
-    return this.#real.prepareCompaction(externalThreadId, limitTokens).pipe(
+    return this.real.prepareCompaction(externalThreadId, limitTokens).pipe(
       Effect.tap((prepared) =>
         Effect.sync(() => {
           if (prepared !== null) this.#calls.prepared.push(prepared);
@@ -292,77 +210,19 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
   }
 
   discardPreparedCompaction(externalThreadId: string) {
-    return this.#real.discardPreparedCompaction(externalThreadId);
+    return this.real.discardPreparedCompaction(externalThreadId);
   }
 
   applyPreparedCompaction(externalThreadId: string, requested: boolean) {
-    const apply = this.#real
+    const apply = this.real
       .applyPreparedCompaction(externalThreadId, requested)
       .pipe(Effect.tap((applied) => Effect.sync(() => this.#calls.applied.push(applied?.externalThreadId ?? null))));
     if (!this.#calls.discardOnApply) return apply;
     return Effect.gen({ self: this }, function* () {
       const applying = yield* Effect.forkChild(apply, { startImmediately: true });
-      yield* this.#real.discardPreparedCompaction(externalThreadId);
+      yield* this.real.discardPreparedCompaction(externalThreadId);
       return yield* Fiber.join(applying);
     });
-  }
-
-  request<T>(method: string, params: unknown, decoder: ResponseDecoder<T>, timeoutMs?: number) {
-    if (!this.#real.running) return this.#real.request(method, params, decoder, timeoutMs);
-    switch (method) {
-      case "account/read":
-        return providerSync(() => decoder({ account: { type: "claude", email: "claude@example.com" } }));
-      case "account/rateLimits/read":
-        return providerSync(() => decoder({ rateLimits: null, rateLimitsByLimitId: null }));
-      case "model/list":
-        return providerSync(() => decoder({ data: [{ model: CLAUDE_MODEL, displayName: "Claude" }] }));
-      default:
-        return this.#real.request(method, params, decoder, timeoutMs);
-    }
-  }
-
-  notify(): void {
-    this.#real.notify();
-  }
-
-  respond(id: RequestId, result: unknown): void {
-    this.#real.respond(id, result);
-  }
-
-  respondError(id: RequestId, error: Parameters<AgentClient["respondError"]>[1]): void {
-    this.#real.respondError(id, error);
-  }
-}
-
-const unused = () => Effect.die(new Error("Not used by this check."));
-const browser: AgentBrowserHost = {
-  listTabs: () => [],
-  toolCanUseTab: () => false,
-  beginTakeover: unused,
-  endTakeover: () => {},
-  userControlTabFor: () => null,
-  awaitUserControlRelease: unused,
-  resolveUploadTarget: unused,
-  handleDynamicTool: unused,
-  onChanged: () => () => {},
-  onControlChanged: () => () => {},
-  onDocumentChanged: () => () => {},
-  clearControls: () => {},
-  endControl: () => {},
-  close: () => Effect.void,
-  clearAgentSession: () => Effect.void,
-  shareTab: () => undefined,
-  unshareThread: () => undefined,
-  agentTab: () => null,
-};
-
-async function waitFor<T>(label: string, read: () => T | null | undefined | false, timeoutMs = 30_000): Promise<T> {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const value = read();
-    if (value) return value;
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}.`);
-    await new Promise((done) => setTimeout(done, 25));
   }
 }
 
@@ -377,27 +237,22 @@ interface LogEntry {
 }
 
 const readLog = (path: string): LogEntry[] =>
-  existsSync(path)
-    ? completeLines(readFileSync(path, "utf8"))
-        .filter(Boolean)
-        .flatMap((line) => {
-          const entry = JSON.parse(line);
-          const event = getString(entry, "event");
-          const session = getString(entry, "session");
-          if (!isRecord(entry) || !event || !session || typeof entry.pid !== "number") return [];
-          return [
-            {
-              pid: entry.pid,
-              session,
-              event,
-              copy: entry.copy === true,
-              uuid: getString(entry, "uuid") ?? undefined,
-              tokens: typeof entry.tokens === "number" ? entry.tokens : undefined,
-              prompt: getString(entry, "prompt") ?? "",
-            } satisfies LogEntry,
-          ];
-        })
-    : [];
+  readJsonLines<unknown>(path).flatMap((entry) => {
+    const event = getString(entry, "event");
+    const session = getString(entry, "session");
+    if (!isRecord(entry) || !event || !session || typeof entry.pid !== "number") return [];
+    return [
+      {
+        pid: entry.pid,
+        session,
+        event,
+        copy: entry.copy === true,
+        uuid: getString(entry, "uuid") ?? undefined,
+        tokens: typeof entry.tokens === "number" ? entry.tokens : undefined,
+        prompt: getString(entry, "prompt") ?? "",
+      } satisfies LogEntry,
+    ];
+  });
 
 const transcriptEntries = (sessionId: string): DynamicRecord[] => {
   const path = join(projectsDir, `${sessionId}.jsonl`);
@@ -476,6 +331,7 @@ interface CaseReport {
   messagesAfterRestart?: string[];
   compaction?: AgentContextState["compaction"];
   compactionAtSwitch?: AgentContextState["compaction"];
+  usageDuringFourthTurn?: number | null;
   usageAfter?: number | null;
   sourceUnchanged?: boolean;
   errors: string[];
@@ -490,8 +346,9 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
   const userData = join(dir, "user-data");
   const logPath = join(dir, "claude.jsonl");
   const releasePath = join(dir, "release");
+  const finishPath = join(dir, "finish");
   mkdirSync(userData, { recursive: true });
-  await writeFile(claudeExecutable, standIn(logPath, releasePath), { mode: 0o755 });
+  await writeFile(claudeExecutable, standIn(logPath, releasePath, finishPath), { mode: 0o755 });
   const calls: Calls = { prepared: [], applied: [], discardOnApply: mode === "discard", compactWindow: null };
   if (mode === "raisedSize" || mode === "loweredSize") calls.compactWindow = THRESHOLD + COMPACT_BUFFER;
   const result: CaseReport = {
@@ -505,6 +362,7 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
   };
   const failures = result.failures;
   const database = new OpenBotDatabase(userData);
+  const clients: CompactingStandIn[] = [];
   const start = () => {
     const store = new AgentStore(userData, home, database);
     const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
@@ -514,7 +372,32 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
       browser,
       preferredProvider: "claude",
       offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "claude"),
-      clientFactory: (_provider, cli) => new ClaudeStandIn(cli, calls),
+      clientFactory: (_provider, cli) => {
+        const client = new CompactingStandIn(
+          new ClaudeAgentClient(
+            cli,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            () => calls.compactWindow,
+          ),
+          calls,
+        );
+        clients.push(client);
+        return client;
+      },
       cacheExpiryCompaction: () => cacheExpiry,
       cacheExpiryCompactionDelayMs: CACHE_EXPIRY_DELAY_MS,
       backgroundCompaction: () => enabled,
@@ -544,8 +427,9 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
         model: CLAUDE_MODEL,
       }),
     );
-    const runTurn = async (text: string) => {
+    const runTurn = async (text: string, whileRunning?: () => Promise<void>) => {
       await runCauseEffect(agents.sendMessage({ agentId: agent.id, text }));
+      await whileRunning?.();
       await waitFor(`the message "${text}" to end`, () => {
         const found = agents.listQueue(agent.id).deliveries.find((item) => item.text === text);
         return found && found.status === "completed" && idle(agent.id);
@@ -594,7 +478,19 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
     }
     if (mode === "raisedSize") calls.compactWindow = 1_000_000;
     if (mode === "loweredSize") calls.compactWindow = 400_000;
-    await runTurn("Fourth message TOKENS=150000.");
+    if (!enabled) for (const client of clients) await runCauseEffect(client.releaseIdleThreads());
+    await runTurn("Fourth message TOKENS=150000. HOLD", async () => {
+      await waitFor("the fourth turn to answer", () => readLog(logPath).some((entry) => entry.tokens === 150000));
+      result.usageDuringFourthTurn = await waitFor(
+        "the context size of the running turn",
+        () => {
+          const used = contextState(agent.id)?.usage?.usedTokens;
+          return used === 150000 && used;
+        },
+        3_000,
+      ).catch(() => contextState(agent.id)?.usage?.usedTokens ?? null);
+      writeFileSync(finishPath, "");
+    });
 
     const log = readLog(logPath);
     result.copyCompactions = log.filter((entry) => entry.event === "compact" && entry.session !== first).length;
@@ -716,6 +612,10 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
       if (result.copyCompactions !== 0) failures.push("A copy was compacted while the switch was off.");
       if (result.activeSession !== first) failures.push("The active session changed while the switch was off.");
     }
+    if (result.usageDuringFourthTurn !== 150000)
+      failures.push(`The context during the fourth turn is ${result.usageDuringFourthTurn}, not 150000.`);
+    if (!enabled && log.filter((entry) => entry.event === "start" && entry.session === first).length !== 2)
+      failures.push("Claude did not close its idle process before the fourth turn.");
     if (result.liveCompactions !== 0) failures.push("The live session got a compact command.");
     if ((mode in THIRD_TURN_ENTRIES || viaCacheExpiry) && result.sourceUnchanged !== true)
       failures.push("The source transcript changed after the third turn.");

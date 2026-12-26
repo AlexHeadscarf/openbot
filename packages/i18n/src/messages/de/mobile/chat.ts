@@ -7,6 +7,8 @@ export const messages = {
     "Um eine Nachricht zu diktieren, erlaube OpenBot in den Einstellungen, das Mikrofon und die Spracherkennung zu verwenden.",
   "mobile.chat.dictation.stopped": "Diktat gestoppt",
   "mobile.chat.dictation.tryAgain": "Versuche es erneut.",
+  "mobile.chat.dictation.microphoneUnavailable":
+    "Das Mikrofon konnte nicht gestartet werden. Möglicherweise wird es von einem Anruf oder einer anderen App verwendet. Beende den Anruf oder die App und versuche es erneut.",
   "mobile.chat.dictation.unavailable": "Diktat ist nicht verfügbar",
   "mobile.chat.dictation.languageUnsupported": "Die Spracherkennung unterstützt deine Sprache nicht.",
   "mobile.chat.dictation.serviceUnavailable":
@@ -570,7 +572,6 @@ export const messages = {
   "mobile.chat.exchange.openChat": "Chat mit {name} öffnen",
   "mobile.chat.upload.cancelling": "Wird abgebrochen…",
   "mobile.chat.upload.cancel": "Hochladen abbrechen · {completed} von {total}",
-  "mobile.chat.upload.cancelled": "Hochladen des Anhangs abgebrochen.",
   "mobile.chat.upload.uploaded": "Hochgeladen",
   "mobile.chat.upload.uploadingLabel": "Wird hochgeladen",
   "mobile.chat.outbox.sendsWhenOnline": "Wird gesendet, sobald der Server online ist",
@@ -655,6 +656,7 @@ export const messages = {
   "mobile.chat.thinking.seconds": "{seconds} s",
   "mobile.chat.thinking.minutes": "{minutes} min {seconds} s",
   "mobile.chat.thinking.statusLive": "Live · {steps} · {duration}",
+  "mobile.chat.thinking.statusLiveNoSteps": "Live · {duration}",
   "mobile.chat.thinking.openHint": "Zeigt jeden Gedanken dieses Durchlaufs",
   "mobile.chat.thinking.empty": "Für diesen Durchlauf gibt es keine Gedanken.",
   "mobile.chat.thinking.notStarted": "Die Antwort hat nicht begonnen.",

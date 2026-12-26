@@ -442,7 +442,8 @@ export const messages = {
   "mobile.server.threads.state.failed": "Gagal",
   "mobile.server.threads.state.interrupted": "Dihentikan",
   "mobile.server.threads.hold.threadLimit": { other: "Menunggu utas kosong. Saat ini {count} utas berjalan." },
-  "mobile.server.threads.hold.agentRestarting": "Menunggu agen dimulai ulang.",
+  "mobile.server.threads.hold.agentRestarting":
+    "Menunggu. Agen dimulai ulang sendiri saat tugas yang berjalan selesai.",
   "mobile.server.threads.hold.usageLimit": "Menunggu batas penggunaan penyedia direset.",
   "mobile.server.threads.hold.serverBusy":
     "Menunggu. Host menjalankan giliran sebanyak yang dimungkinkan oleh kapasitas memorinya.",
@@ -2107,6 +2108,7 @@ export const messages = {
   "mobile.server.planLimits.empty": "Belum ada penyedia yang melaporkan batasnya.",
   "mobile.server.planLimits.notReported": "Tidak ada data penggunaan",
   "mobile.server.planLimits.readFailed": "Gagal membaca penggunaan",
+  "mobile.server.planLimits.sameAccount": "Akun sama dengan {name}",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Batas",
   "mobile.server.planLimits.window.weekly": "Mingguan",

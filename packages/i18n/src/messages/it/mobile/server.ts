@@ -347,7 +347,8 @@ export const messages = {
     one: "In attesa di un thread libero. {count} thread è in esecuzione.",
     other: "In attesa di un thread libero. {count} thread sono in esecuzione.",
   },
-  "mobile.server.threads.hold.agentRestarting": "In attesa del riavvio dell'agente.",
+  "mobile.server.threads.hold.agentRestarting":
+    "In attesa. L'agente si riavvia da solo quando le attività in corso sono finite.",
   "mobile.server.threads.hold.usageLimit": "In attesa del ripristino del limite di utilizzo del provider.",
   "mobile.server.threads.hold.serverBusy": "In attesa. L'host esegue tanti turni quanti ne consente la sua memoria.",
   "mobile.server.threads.hold.agentBusy": "In attesa che finisca altro lavoro di questo agente.",
@@ -1717,6 +1718,7 @@ export const messages = {
   "mobile.server.planLimits.empty": "Nessun provider ha ancora indicato i suoi limiti.",
   "mobile.server.planLimits.notReported": "Nessuna lettura dell'utilizzo",
   "mobile.server.planLimits.readFailed": "Impossibile leggere l’utilizzo",
+  "mobile.server.planLimits.sameAccount": "Stesso account di {name}",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Limite",
   "mobile.server.planLimits.window.weekly": "Settimanale",

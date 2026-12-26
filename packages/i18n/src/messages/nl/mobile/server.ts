@@ -335,7 +335,8 @@ export const messages = {
     one: "Wachten op een vrije thread. Er draait nu {count} thread.",
     other: "Wachten op een vrije thread. Er draaien nu {count} threads.",
   },
-  "mobile.server.threads.hold.agentRestarting": "Wacht tot de agent opnieuw is gestart.",
+  "mobile.server.threads.hold.agentRestarting":
+    "Wachten. De agent herstart vanzelf wanneer de lopende taken klaar zijn.",
   "mobile.server.threads.hold.usageLimit": "Wacht tot de gebruikslimiet van de aanbieder wordt hersteld.",
   "mobile.server.threads.hold.serverBusy": "Wachtend. De host voert zoveel beurten uit als zijn geheugen toelaat.",
   "mobile.server.threads.hold.agentBusy": "Wacht tot ander werk van deze agent klaar is.",
@@ -1673,6 +1674,7 @@ export const messages = {
   "mobile.server.planLimits.empty": "Nog geen aanbieder heeft zijn limieten gemeld.",
   "mobile.server.planLimits.notReported": "Geen gebruiksgegevens",
   "mobile.server.planLimits.readFailed": "Gebruik niet leesbaar",
+  "mobile.server.planLimits.sameAccount": "Zelfde account als {name}",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Limiet",
   "mobile.server.planLimits.window.weekly": "Wekelijks",

@@ -339,7 +339,7 @@ export const messages = {
     one: "En attente d’un fil libre. {count} fil est en cours.",
     other: "En attente d’un fil libre. {count} fils sont en cours.",
   },
-  "mobile.server.threads.hold.agentRestarting": "En attente du redémarrage de l’agent.",
+  "mobile.server.threads.hold.agentRestarting": "En attente. L’agent redémarre tout seul à la fin des tâches en cours.",
   "mobile.server.threads.hold.usageLimit":
     "En attente de la réinitialisation de la limite d’utilisation du fournisseur.",
   "mobile.server.threads.hold.serverBusy": "En attente. L’hôte exécute autant de tours que sa mémoire le permet.",
@@ -1719,6 +1719,7 @@ export const messages = {
   "mobile.server.planLimits.empty": "Aucun fournisseur n’a encore indiqué ses limites.",
   "mobile.server.planLimits.notReported": "Aucune donnée d’utilisation",
   "mobile.server.planLimits.readFailed": "Impossible de lire l’utilisation",
+  "mobile.server.planLimits.sameAccount": "Même compte que {name}",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "Limite",
   "mobile.server.planLimits.window.weekly": "Hebdomadaire",

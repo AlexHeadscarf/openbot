@@ -329,7 +329,8 @@ export const messages = {
   "mobile.server.threads.hold.threadLimit": {
     other: "빈 스레드를 기다리는 중이에요. 지금 스레드 {count}개가 실행 중이에요.",
   },
-  "mobile.server.threads.hold.agentRestarting": "에이전트가 다시 시작되기를 기다리는 중이에요.",
+  "mobile.server.threads.hold.agentRestarting":
+    "대기 중이에요. 실행 중인 작업이 끝나면 에이전트가 자동으로 다시 시작돼요.",
   "mobile.server.threads.hold.usageLimit": "제공자 사용 한도가 초기화되기를 기다리는 중이에요.",
   "mobile.server.threads.hold.serverBusy": "대기 중이에요. 호스트는 메모리가 허용하는 만큼만 턴을 실행해요.",
   "mobile.server.threads.hold.agentBusy": "이 에이전트의 다른 작업이 끝나기를 기다리는 중이에요.",
@@ -1632,6 +1633,7 @@ export const messages = {
   "mobile.server.planLimits.empty": "한도를 보고한 제공자가 아직 없어요.",
   "mobile.server.planLimits.notReported": "사용량 정보 없음",
   "mobile.server.planLimits.readFailed": "사용량을 읽지 못함",
+  "mobile.server.planLimits.sameAccount": "{name}과(와) 같은 계정",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "한도",
   "mobile.server.planLimits.window.weekly": "주간",
