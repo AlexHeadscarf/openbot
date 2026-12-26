@@ -764,7 +764,7 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
       "Knowz Memory makes Knowz the memory of your OpenBot agents, whichever model runs them. You choose which Knowz vaults each agent can read or change, write rules for what is saved where, and protect vaults that agents must not change. Select Connect, then tell an agent: Set up my Knowz memory. The agent asks where to keep the memories, in a Knowz account or in a file on this Mac without an account. It needs the OpenBot app on a Mac and Node.js 22.18 or later. It installs a small open source program from Knowz that runs in the background, and OpenBot restarts at the end. After that, agents do not see what OpenBot remembered before, until you copy it to Knowz. You can go back to the memory of OpenBot at any time.",
     category: "productivity",
     creatorName: "Knowz AI",
-    version: "0.8.1",
+    version: "0.8.2",
     prompts: [
       { id: "prompt-setup", text: "Set up my Knowz memory." },
       { id: "prompt-settings", text: "Open my Knowz memory settings." },
@@ -784,7 +784,7 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
           name: "knowz-setup",
           transport: "stdio",
           command: "npx",
-          args: ["-y", "@knowzai/openbot-memory@0.8.1", "marketplace"],
+          args: ["-y", "@knowzai/openbot-memory@0.8.2", "marketplace"],
         },
       },
     ],
