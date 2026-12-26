@@ -866,7 +866,7 @@ const KNOWZ_MEMORY: MarketplacePluginDetail = {
   category: "productivity",
   creatorName: "Knowz AI",
   iconUrl: "https://knowz.io/apple-touch-icon.png",
-  version: "0.8.0",
+  version: "0.8.1",
   prompts: [
     { id: "prompt-setup", text: "Set up my Knowz memory." },
     { id: "prompt-settings", text: "Open my Knowz memory settings." },
@@ -883,7 +883,7 @@ const KNOWZ_MEMORY: MarketplacePluginDetail = {
         name: "knowz-setup",
         transport: "stdio",
         command: "npx",
-        args: ["-y", "@knowzai/openbot-memory@0.8.0", "marketplace"],
+        args: ["-y", "@knowzai/openbot-memory@0.8.1", "marketplace"],
       },
     },
   ],

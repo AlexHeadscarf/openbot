@@ -245,7 +245,7 @@ with no key by default. Add it in the MCP servers settings.
 
 ## Knowz Memory
 
-The listing runs `npx -y @knowzai/openbot-memory@0.8.0 marketplace`
+The listing runs `npx -y @knowzai/openbot-memory@0.8.1 marketplace`
 (<https://github.com/knowz-io/openbot-knowz-plugin>, MIT). Knowz publishes the
 package. The listing needs no key. It names one version, because the package
 installs a program and changes the memory setting of the agents. To update it,

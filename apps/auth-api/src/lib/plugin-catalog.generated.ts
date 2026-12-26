@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "b6e5f1da415d3cfc9b75ca6a7ea9962b720bc31efddaa2517089d8963bf70810",
+  catalogSha256: "f1b34a661aea0a1afbb39ffa0a2451b794c4042e9a733b4010637ff2c4f7fb36",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     { slug: "aave", version: "1.0.0", featured: true },
@@ -39,7 +39,7 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
     { slug: "honcho", version: "1.0.0", featured: false },
     { slug: "hindsight", version: "1.0.0", featured: false },
     { slug: "mem0", version: "1.0.0", featured: false },
-    { slug: "knowz-memory", version: "0.8.0", featured: false },
+    { slug: "knowz-memory", version: "0.8.1", featured: false },
     { slug: "figma", version: "1.1.0", featured: true },
     { slug: "paper", version: "1.0.2", featured: false },
     { slug: "paper-cloud", version: "1.0.0", featured: false },
@@ -1059,7 +1059,7 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     category: "productivity",
     creatorName: "Knowz AI",
     iconUrl: "https://knowz.io/apple-touch-icon.png",
-    version: "0.8.0",
+    version: "0.8.1",
     prompts: [
       { id: "prompt-setup", text: "Set up my Knowz memory." },
       { id: "prompt-settings", text: "Open my Knowz memory settings." },
@@ -1076,7 +1076,7 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
           name: "knowz-setup",
           transport: "stdio",
           command: "npx",
-          args: ["-y", "@knowzai/openbot-memory@0.8.0", "marketplace"],
+          args: ["-y", "@knowzai/openbot-memory@0.8.1", "marketplace"],
         },
       },
     ],
